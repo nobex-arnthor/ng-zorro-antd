@@ -217,8 +217,12 @@ export class NzDropdownDirective implements AfterViewInit, OnChanges {
 
       this.nzDropdownMenu!.animationStateChange$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(
         (event: AnimationCallbackEvent) => {
-          this.overlayRef?.dispose();
-          this.overlayRef = null;
+          // The leave animation can end after the dropdown is visible again: Angular cancels the leave with a
+          // synchronous `animationend` while the reopened menu is being attached. Keep the overlay in that case.
+          if (!this.nzVisible) {
+            this.overlayRef?.dispose();
+            this.overlayRef = null;
+          }
           event.animationComplete();
         }
       );

@@ -232,6 +232,48 @@ describe('dropdown', () => {
     await stabilize(fixture, 500);
     expect(fixture.componentInstance.triggerVisible).toHaveBeenCalledTimes(1);
   });
+
+  describe('leave animation', () => {
+    let fixture: ComponentFixture<NzTestDropdownComponent>;
+    let directive: NzDropdownDirective;
+    let dropdownElement: HTMLElement;
+
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(NzTestDropdownComponent);
+      fixture.componentInstance.trigger.set('click');
+      fixture.detectChanges();
+      const debugElement = fixture.debugElement.query(By.directive(NzDropdownDirective));
+      directive = debugElement.injector.get(NzDropdownDirective);
+      dropdownElement = debugElement.nativeElement;
+      dispatchFakeEvent(dropdownElement, 'click');
+      await stabilize(fixture, 1000);
+    });
+
+    it('should dispose the overlay when the leave animation completes after the dropdown closes', async () => {
+      dispatchKeyboardEvent(document.body, 'keydown', ESCAPE);
+      await stabilize(fixture, 1000);
+      const animationComplete = vi.fn();
+      directive.nzDropdownMenu!.animationStateChange$.emit({ animationComplete } as never);
+
+      expect(directive['overlayRef']).toBeNull();
+      expect(animationComplete).toHaveBeenCalled();
+    });
+
+    it('should not dispose the overlay when the leave animation completes after the dropdown reopens', async () => {
+      const overlayRef = directive['overlayRef']!;
+      dispatchKeyboardEvent(document.body, 'keydown', ESCAPE);
+      await stabilize(fixture, 1000);
+      dispatchFakeEvent(dropdownElement, 'click');
+      await stabilize(fixture, 1000);
+      const animationComplete = vi.fn();
+      directive.nzDropdownMenu!.animationStateChange$.emit({ animationComplete } as never);
+
+      expect(directive.nzVisible).toBe(true);
+      expect(directive['overlayRef']).toBe(overlayRef);
+      expect(overlayRef.hasAttached()).toBe(true);
+      expect(animationComplete).toHaveBeenCalled();
+    });
+  });
 });
 
 async function stabilize<T>(fixture: ComponentFixture<T>, ms?: number): Promise<void> {
